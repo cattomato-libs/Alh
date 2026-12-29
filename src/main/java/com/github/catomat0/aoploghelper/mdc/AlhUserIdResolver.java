@@ -5,22 +5,11 @@ import jakarta.servlet.http.HttpServletRequest;
 /**
  * Strategy for extracting the current user id to populate {@link AlhMdcKeys#USER_ID}.
  * <p>
- * Provide a {@code @Bean AlhUserIdResolver} to override the default behavior.
- * The default implementation returns {@code "anonymous"} for every request — apps that
- * use Spring Security typically want to plug in something like:
- *
- * <pre>{@code
- * @Bean
- * AlhUserIdResolver alhUserIdResolver() {
- *     return req -> {
- *         var auth = SecurityContextHolder.getContext().getAuthentication();
- *         if (auth != null && auth.getPrincipal() instanceof Long userId) {
- *             return String.valueOf(userId);
- *         }
- *         return "anonymous";
- *     };
- * }
- * }</pre>
+ * With Spring Security on the classpath the default is {@link SecurityContextUserIdResolver}, otherwise
+ * every request is {@code "anonymous"}. Provide a {@code @Bean AlhUserIdResolver} to override it.
+ * <p>
+ * Called when the request arrives and, while the result is still {@code "anonymous"}, once more after
+ * Spring Security has authenticated it. Return {@code null} when the user is unknown.
  */
 @FunctionalInterface
 public interface AlhUserIdResolver {

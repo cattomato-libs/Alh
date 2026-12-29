@@ -34,7 +34,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.cattomato-libs:Alh:2.0.0'
+    implementation 'com.github.cattomato-libs:Alh:2.0.1'
 }
 ```
 
@@ -74,7 +74,7 @@ dependencies {
 <dependency>
     <groupId>com.github.cattomato-libs</groupId>
     <artifactId>Alh</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ dependencies {
 
 | 표기 | 의미 |
 |---|---|
-| `2.0.0` | 특정 릴리즈 태그 (권장) |
+| `2.0.1` | 특정 릴리즈 태그 (권장) |
 | `main-SNAPSHOT` | main 브랜치 최신 커밋 (실험용, 캐시 30분) |
 | `<커밋해시>` | 특정 커밋 (재현 가능) |
 
@@ -233,17 +233,23 @@ MDC 키 (`requestId`, `userId`, `method`, `uri`) 를 로그 라인에 노출하�
 
 ## 4. 사용자 ID 로 MDC 채우기
 
-Spring Security 를 쓰면 principal 을 꺼내 MDC 에 넣어야 로그가 유의미해집니다. `AlhUserIdResolver` 빈을 하나 등록하면 기본 `"anonymous"` 대신 사용됩니다:
+Spring Security 를 쓰면 **설정 없이** 로그인한 사용자의 `Authentication.getName()` 이 `userId` 에 들어갑니다. [Oah](https://github.com/cattomato-libs/Oah) 를 함께 쓰면 access token 의 userId 가 그대로 찍힙니다.
+
+- 로그인하지 않은 요청, Spring Security 가 없는 앱 → `anonymous`
+- 이름이 이메일이면 마스킹 (`a***@***.com`)
+- 이름을 알 수 없는 직접 만든 principal 객체 → `anonymous`. 필드가 통째로 로그에 남지 않게 하기 위함이며, 아래처럼 빈을 등록하세요
+- Spring Security 가 거부한 요청(401/403)과 보안 필터 안에서 남긴 로그 → 인증 결과를 읽기 전이라 `anonymous`
+
+다른 값을 쓰려면 `AlhUserIdResolver` 빈을 등록합니다. 사용자를 알 수 없으면 `null` 을 반환하세요:
 
 ```java
 @Bean
 AlhUserIdResolver alhUserIdResolver() {
     return request -> {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof Long userId) {
-            return String.valueOf(userId);
-        }
-        return "anonymous";
+        return auth != null && auth.getPrincipal() instanceof Member member
+                ? String.valueOf(member.getId())
+                : null;
     };
 }
 ```
@@ -380,7 +386,7 @@ alh:
 
 | 빈 타입 | 기본 구현 | 언제 override |
 |---|---|---|
-| `AlhUserIdResolver` | `"anonymous"` 반환 | Security principal 매핑 |
+| `AlhUserIdResolver` | 로그인한 사용자 이름, 없으면 `"anonymous"` | 직접 만든 principal 객체 매핑 |
 | `AlhMdcFilter` | 기본 필터 | 특수 헤더/MDC 키 추가 |
 | `SensitiveMasker` | 프로퍼티 키워드 기반 | 도메인 특화 마스킹 로직 |
 | `AlhLoggingAspect` | 기본 인터셉터 | 로그 포맷 자체 커스터마이징 |

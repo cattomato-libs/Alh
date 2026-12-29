@@ -3,6 +3,16 @@
 이 프로젝트의 모든 주요 변경사항은 이 파일에 기록됩니다.
 버전 형식은 [Semantic Versioning](https://semver.org/) 기준.
 
+## [2.0.1] - 2026-12-29
+
+### Fixed
+
+- 로그인한 요청도 로그의 `userId` 가 항상 `anonymous` 로 남던 버그 수정. Spring Security 인증 전에 사용자를 읽고 있었음. 기존 `AlhUserIdResolver` 빈은 수정 없이 동작
+
+### Changed
+
+- Spring Security 가 있으면 빈을 등록하지 않아도 로그인한 사용자 ID 를 기록. 이메일은 마스킹
+
 ## [2.0.0] - 2026-12-29
 
 ### Security
