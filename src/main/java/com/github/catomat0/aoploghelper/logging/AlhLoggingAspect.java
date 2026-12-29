@@ -8,6 +8,9 @@ import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.ParameterNameDiscoverer;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -31,6 +34,7 @@ import java.util.List;
 public class AlhLoggingAspect implements MethodInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(AlhLoggingAspect.class);
+    private static final ParameterNameDiscoverer PARAMETER_NAMES = new DefaultParameterNameDiscoverer();
 
     private final AlhLoggingProperties properties;
     private final SensitiveMasker masker;
@@ -61,14 +65,14 @@ public class AlhLoggingAspect implements MethodInterceptor {
             Object result = invocation.proceed();
             long elapsed = System.currentTimeMillis() - start;
             emitSuccess(className, methodName, elapsed, thresholdMs,
-                    logArgs ? invocation.getArguments() : null,
+                    logArgs ? hideSecretParameters(method, targetClass, invocation.getArguments()) : null,
                     result,
                     logResult);
             return result;
         } catch (Throwable e) {
             long elapsed = System.currentTimeMillis() - start;
             emitError(className, methodName, elapsed,
-                    logArgs ? invocation.getArguments() : null, e);
+                    logArgs ? hideSecretParameters(method, targetClass, invocation.getArguments()) : null, e);
             throw e;
         }
     }
@@ -125,6 +129,24 @@ public class AlhLoggingAspect implements MethodInterceptor {
         log.error("[{}] {}{} - {}ms - {}: {}",
                 className, methodName, argsSegment, elapsed,
                 e.getClass().getSimpleName(), safeMessage);
+    }
+
+    /**
+     * A secret passed as a plain String carries no key in the rendered arguments, so the parameter
+     * name decides. Needs {@code -parameters}, which the Spring Boot build plugins enable.
+     */
+    private Object[] hideSecretParameters(Method method, Class<?> targetClass, Object[] args) {
+        String[] names = PARAMETER_NAMES.getParameterNames(AopUtils.getMostSpecificMethod(method, targetClass));
+        if (names == null) {
+            return args;
+        }
+        Object[] safe = args.clone();
+        for (int i = 0; i < safe.length && i < names.length; i++) {
+            if (safe[i] != null && masker.isSensitiveName(names[i])) {
+                safe[i] = "***";
+            }
+        }
+        return safe;
     }
 
     private String renderArgs(Object[] args) {

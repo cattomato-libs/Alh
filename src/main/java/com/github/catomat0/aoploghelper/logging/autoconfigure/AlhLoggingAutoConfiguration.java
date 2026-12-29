@@ -6,9 +6,12 @@ import com.github.catomat0.aoploghelper.logging.annotation.LogExecution;
 import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.aop.aspectj.AspectJExpressionPointcut;
-import org.springframework.aop.aspectj.AspectJExpressionPointcutAdvisor;
+import org.springframework.aop.Pointcut;
+import org.springframework.aop.aspectj.AspectJExpressionPointcut;
+import org.springframework.aop.support.ComposablePointcut;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.aop.support.annotation.AnnotationMatchingPointcut;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -18,7 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.core.Ordered;
 
-@AutoConfiguration
+@AutoConfiguration(after = AlhMaskingAutoConfiguration.class)
 @ConditionalOnClass(Aspect.class)
 @ConditionalOnProperty(prefix = "alh.logging", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(AlhLoggingProperties.class)
@@ -27,41 +30,28 @@ public class AlhLoggingAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SensitiveMasker alhSensitiveMasker(AlhLoggingProperties properties) {
-        return new SensitiveMasker(properties.getMaskKeywords(), properties.isMaskPii());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     public AlhLoggingAspect alhLoggingAspect(AlhLoggingProperties properties, SensitiveMasker masker) {
         return new AlhLoggingAspect(properties, masker);
     }
 
     /**
-     * Registers the configurable pointcut ({@code alh.logging.pointcut}) so any bean whose
-     * method matches the expression will be logged. Falls back to a permissive default that
-     * captures service and controller beans by naming convention.
+     * Logs every bean method matching {@code alh.logging.pointcut}, plus everything annotated with
+     * {@link LogExecution} on the method or on the class. One advisor covers both, so a method
+     * matched twice is still logged once.
      */
     @Bean
-    public AspectJExpressionPointcutAdvisor alhLoggingPointcutAdvisor(
-            AlhLoggingProperties properties, AlhLoggingAspect interceptor) {
-        AspectJExpressionPointcutAdvisor advisor = new AspectJExpressionPointcutAdvisor();
-        advisor.setExpression(properties.getPointcut());
-        advisor.setAdvice(interceptor);
-        advisor.setOrder(Ordered.LOWEST_PRECEDENCE - 100);
-        return advisor;
-    }
+    public DefaultPointcutAdvisor alhLoggingAdvisor(
+            AlhLoggingProperties properties, AlhLoggingAspect interceptor, BeanFactory beanFactory) {
+        AspectJExpressionPointcut expression = new AspectJExpressionPointcut();
+        expression.setBeanFactory(beanFactory);
+        expression.setExpression(properties.getPointcut());
 
-    /**
-     * Registers a second advisor triggered by the {@link LogExecution} annotation so callers
-     * can opt-in per-class/per-method regardless of the global pointcut.
-     */
-    @Bean
-    public DefaultPointcutAdvisor alhLoggingAnnotationAdvisor(AlhLoggingAspect interceptor) {
-        AnnotationMatchingPointcut pointcut = new AnnotationMatchingPointcut(
-                LogExecution.class, LogExecution.class);
+        ComposablePointcut pointcut = new ComposablePointcut((Pointcut) expression)
+                .union((Pointcut) AnnotationMatchingPointcut.forMethodAnnotation(LogExecution.class))
+                .union((Pointcut) AnnotationMatchingPointcut.forClassAnnotation(LogExecution.class));
+
         DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(pointcut, interceptor);
-        advisor.setOrder(Ordered.LOWEST_PRECEDENCE - 200);
+        advisor.setOrder(Ordered.LOWEST_PRECEDENCE - 100);
         return advisor;
     }
 }

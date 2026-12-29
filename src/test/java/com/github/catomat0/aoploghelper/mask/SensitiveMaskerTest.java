@@ -1,13 +1,16 @@
 package com.github.catomat0.aoploghelper.mask;
 
+import com.github.catomat0.aoploghelper.logging.AlhLoggingProperties;
 import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class SensitiveMaskerTest {
 
@@ -98,6 +101,82 @@ class SensitiveMaskerTest {
         assertThat(out).contains("password=***");
         // '.*' as a literal keyword should not match everything
         assertThat(out).contains("name=alice");
+    }
+
+    private static final String JWT =
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJlLXZhbHVl";
+
+    private final SensitiveMasker defaults =
+            new SensitiveMasker(new AlhLoggingProperties().getMaskKeywords());
+
+    @Test
+    void masksBareJwtWithoutAnyKey() {
+        assertThat(defaults.sanitizeForLog("[42, " + JWT + "]")).isEqualTo("[42, ***]");
+        assertThat(defaults.sanitizeForLog("bad token '" + JWT + "' rejected")).isEqualTo("bad token '***' rejected");
+        // JWE compact form, "dir" algorithm (empty second part)
+        assertThat(defaults.sanitizeForLog("x eyJhbGciOiJkaXIifQ..aXY.Y2lwaGVy.dGFn y")).isEqualTo("x *** y");
+    }
+
+    @Test
+    void masksAuthorizationSchemes() {
+        assertThat(defaults.sanitizeForLog("Authorization=Bearer opaque-Token-123, id=1"))
+                .isEqualTo("Authorization=***, id=1");
+        assertThat(defaults.sanitizeForLog("header Bearer opaque-Token-123")).isEqualTo("header Bearer ***");
+        assertThat(defaults.sanitizeForLog("header Basic dXNlcjpwYXNz")).isEqualTo("header Basic ***");
+        assertThat(defaults.sanitizeForLog("Bearer authentication is required"))
+                .isEqualTo("Bearer authentication is required");
+    }
+
+    @Test
+    void masksCompoundNames() {
+        assertThat(defaults.sanitizeForLog("signupToken=a1, clientSecret=b2, client_secret=c3, api_key=d4, userPwd=e5"))
+                .isEqualTo("signupToken=***, clientSecret=***, client_secret=***, api_key=***, userPwd=***");
+        assertThat(defaults.sanitizeForLog("{\"new_password\": \"a\\\"b, c\", \"otpToken\":123, \"id\":1}"))
+                .isEqualTo("{\"new_password\":\"***\", \"otpToken\":\"***\", \"id\":1}");
+    }
+
+    @Test
+    void shortKeywordsDoNotMatchInsideWords() {
+        String harmless = "className=Foo, businessNumber=77";
+        assertThat(defaults.sanitizeForLog(harmless)).isEqualTo(harmless);
+    }
+
+    @Test
+    void masksSecretNestedInsideNonSensitiveValue() {
+        assertThat(defaults.sanitizeForLog("req=Login(password=abc, id=1)")).isEqualTo("req=Login(password=***, id=1)");
+    }
+
+    record Login(String id, String password) {}
+
+    record Wrapper(Login login, List<Login> others) {}
+
+    static class HidesSecret {
+        final String password = "never-rendered";
+
+        @Override
+        public String toString() {
+            return "HidesSecret";
+        }
+    }
+
+    @Test
+    void masksWholeDtoSecretEvenWithDelimiters() {
+        Wrapper dto = new Wrapper(new Login("a", "p@ss) w,ord 1"), List.of(new Login("b", "x y]z")));
+        assertThat(defaults.maskArgs(new Object[]{dto}).toString()).isEqualTo(
+                "[Wrapper[login=Login[id=a, password=***], others=[Login[id=b, password=***]]]]");
+    }
+
+    @Test
+    void neverRendersFieldsHiddenByToString() {
+        assertThat(defaults.maskArgs(new Object[]{new HidesSecret()}).toString()).isEqualTo("[HidesSecret]");
+    }
+
+    @Test
+    void hugeInputStaysLinear() {
+        for (String huge : List.of("a".repeat(500_000), "eyJ".repeat(150_000), "a=".repeat(200_000),
+                "\"password\":\"" + "\\a".repeat(200_000), " ".repeat(500_000), "1 ".repeat(200_000))) {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> defaults.sanitizeForLog(huge));
+        }
     }
 
     @Test

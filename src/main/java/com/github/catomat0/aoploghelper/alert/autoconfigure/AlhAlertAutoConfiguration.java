@@ -10,6 +10,8 @@ import com.github.catomat0.aoploghelper.alert.webhook.DiscordPayloadRenderer;
 import com.github.catomat0.aoploghelper.alert.webhook.HttpWebhookClient;
 import com.github.catomat0.aoploghelper.alert.webhook.SlackPayloadRenderer;
 import com.github.catomat0.aoploghelper.alert.webhook.WebhookClient;
+import com.github.catomat0.aoploghelper.logging.autoconfigure.AlhMaskingAutoConfiguration;
+import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.LoggerFactory;
@@ -22,7 +24,7 @@ import org.springframework.context.annotation.Bean;
 
 import java.util.function.Function;
 
-@AutoConfiguration
+@AutoConfiguration(after = AlhMaskingAutoConfiguration.class)
 @ConditionalOnClass(LoggerContext.class)
 @ConditionalOnProperty(prefix = "alh.alert", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(AlhAlertProperties.class)
@@ -48,8 +50,9 @@ public class AlhAlertAutoConfiguration {
     public AlhWebhookAppenderRegistrar alhWebhookAppenderRegistrar(
             AlhAlertProperties properties,
             WebhookClient client,
-            AlertRateLimiter rateLimiter) {
-        return new AlhWebhookAppenderRegistrar(properties, client, rateLimiter);
+            AlertRateLimiter rateLimiter,
+            SensitiveMasker masker) {
+        return new AlhWebhookAppenderRegistrar(properties, client, rateLimiter, masker);
     }
 
     public static class AlhWebhookAppenderRegistrar {
@@ -60,14 +63,17 @@ public class AlhAlertAutoConfiguration {
         private final AlhAlertProperties properties;
         private final WebhookClient client;
         private final AlertRateLimiter rateLimiter;
+        private final SensitiveMasker masker;
         private AlhWebhookAppender appender;
 
         public AlhWebhookAppenderRegistrar(AlhAlertProperties properties,
                                            WebhookClient client,
-                                           AlertRateLimiter rateLimiter) {
+                                           AlertRateLimiter rateLimiter,
+                                           SensitiveMasker masker) {
             this.properties = properties;
             this.client = client;
             this.rateLimiter = rateLimiter;
+            this.masker = masker;
         }
 
         @PostConstruct
@@ -82,7 +88,7 @@ public class AlhAlertAutoConfiguration {
                         factory.getClass().getName());
                 return;
             }
-            appender = new AlhWebhookAppender(properties, client, rateLimiter);
+            appender = new AlhWebhookAppender(properties, client, rateLimiter, masker);
             appender.setName("alhWebhook");
             appender.setContext(context);
             appender.start();
