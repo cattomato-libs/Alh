@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.github.cattomato-libs'
-version = (System.getenv('RELEASE_VERSION') ?: findProperty('releaseVersion') ?: '2.0.0')
+version = (System.getenv('RELEASE_VERSION') ?: findProperty('releaseVersion') ?: '2.0.1')
         .toString().replaceFirst(/^v/, '')
 
 base {
@@ -29,6 +29,7 @@ dependencies {
     compileOnly "org.springframework.boot:spring-boot-starter:${springBootVersion}"
     compileOnly "org.springframework.boot:spring-boot-starter-web:${springBootVersion}"
     compileOnly "org.springframework.boot:spring-boot-starter-aop:${springBootVersion}"
+    compileOnly "org.springframework.boot:spring-boot-starter-security:${springBootVersion}"
     compileOnly "ch.qos.logback:logback-classic"
     compileOnly "jakarta.annotation:jakarta.annotation-api"
 
@@ -37,6 +38,7 @@ dependencies {
     testImplementation "org.springframework.boot:spring-boot-starter-test:${springBootVersion}"
     testImplementation "org.springframework.boot:spring-boot-starter-web:${springBootVersion}"
     testImplementation "org.springframework.boot:spring-boot-starter-aop:${springBootVersion}"
+    testImplementation "org.springframework.boot:spring-boot-starter-security:${springBootVersion}"
     testImplementation "org.awaitility:awaitility"
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

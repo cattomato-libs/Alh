@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  */
 public class AlhMdcFilter extends OncePerRequestFilter {
 
+    static final String ANONYMOUS = "anonymous";
+
     private static final Logger log = LoggerFactory.getLogger(AlhMdcFilter.class);
 
     private static final Pattern REQUEST_ID_WHITELIST = Pattern.compile("[A-Za-z0-9._-]{1,64}");
@@ -51,7 +53,7 @@ public class AlhMdcFilter extends OncePerRequestFilter {
             MDC.put(AlhMdcKeys.REQUEST_ID, requestId);
             MDC.put(AlhMdcKeys.METHOD, sanitize(request.getMethod(), 16));
             MDC.put(AlhMdcKeys.URI, sanitize(request.getRequestURI(), MAX_URI_LENGTH));
-            MDC.put(AlhMdcKeys.USER_ID, sanitize(safeResolveUserId(request), MAX_USER_ID_LENGTH));
+            putUserId(request);
 
             if (properties.isResponseHeader()) {
                 response.setHeader(properties.getHeaderName(), requestId);
@@ -66,6 +68,10 @@ public class AlhMdcFilter extends OncePerRequestFilter {
         }
     }
 
+    void putUserId(HttpServletRequest request) {
+        MDC.put(AlhMdcKeys.USER_ID, sanitize(safeResolveUserId(request), MAX_USER_ID_LENGTH));
+    }
+
     private String resolveOrGenerateRequestId(HttpServletRequest request) {
         String header = request.getHeader(properties.getHeaderName());
         if (header != null && !header.isBlank() && REQUEST_ID_WHITELIST.matcher(header).matches()) {
@@ -78,11 +84,11 @@ public class AlhMdcFilter extends OncePerRequestFilter {
     private String safeResolveUserId(HttpServletRequest request) {
         try {
             String resolved = userIdResolver.resolve(request);
-            return (resolved == null || resolved.isBlank()) ? "anonymous" : resolved;
+            return (resolved == null || resolved.isBlank()) ? ANONYMOUS : resolved;
         } catch (RuntimeException e) {
             log.debug("AlhUserIdResolver threw {}; falling back to anonymous",
                     e.getClass().getSimpleName(), e);
-            return "anonymous";
+            return ANONYMOUS;
         }
     }
 
