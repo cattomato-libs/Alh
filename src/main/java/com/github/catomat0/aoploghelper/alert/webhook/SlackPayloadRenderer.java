@@ -29,12 +29,17 @@ public final class SlackPayloadRenderer implements Function<AlertEvent, String> 
         text.append(icon).append(" *").append(event.level()).append("* ")
                 .append("`").append(event.loggerName()).append("`\n");
         if (!mdc.isEmpty()) {
-            text.append("_").append(mdc).append("_\n");
+            text.append("_").append(escapeMrkdwn(mdc)).append("_\n");
         }
-        text.append(event.message());
+        text.append(escapeMrkdwn(event.message()));
         if (event.stackTrace() != null && !event.stackTrace().isBlank()) {
-            text.append("\n```").append(event.stackTrace()).append("```");
+            text.append("\n```").append(escapeMrkdwn(event.stackTrace())).append("```");
         }
         return "{\"text\":\"" + escapeJson(truncate(text.toString(), MAX_TEXT)) + "\"}";
+    }
+
+    /** Slack control characters: without this, logged user input such as {@code <!channel>} pings everyone. */
+    private static String escapeMrkdwn(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

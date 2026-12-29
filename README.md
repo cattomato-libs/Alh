@@ -9,12 +9,13 @@ Spring Boot용 AOP 로깅 스타터. 요청 traceId(MDC) + 컨트롤러/서비�
 📖 **[JavaDoc API 레퍼런스](https://cattomato-libs.github.io/Alh/)** · **[CHANGELOG](CHANGELOG.md)** · **[Releases](https://github.com/cattomato-libs/Alh/releases)**
 
 - **MDC 요청 컨텍스트** — 모든 요청마다 `requestId`, `userId`, `method`, `uri` 를 자동 세팅 (`X-Request-Id` 헤더 전파 지원)
-- **자동 로깅 AOP** — 설정한 pointcut 표현식과 매칭되는 메서드는 진입/종료 자동 로그 (파라미터·소요시간·예외 포함)
+- **자동 로깅 AOP** — 설정한 pointcut 표현식과 매칭되는 메서드는 자동 로그 (소요시간·예외 포함, 파라미터는 `log-args: true` 일 때)
 - **Slow 감지** — 임계값(`slow-threshold-ms`) 초과 시 WARN 으로 로깅. 메서드마다 `@LogSlow(thresholdMs=...)` 로 override 가능
-- **민감정보 마스킹** — `password`, `token`, `authorization` 등 지정 키워드는 로그에서 `***` 로 자동 대체 (Map/JSON/`key=value` 문자열 지원)
+- **민감정보 마스킹** — `password`, `token`, `authorization` 등 지정 키워드는 로그에서 `***` 로 자동 대체 (Map/JSON/`key=value`/DTO 필드/파라미터 이름 지원, `signupToken`·`client_secret` 같은 복합 이름 포함)
+- **토큰 마스킹** — 키 이름이 없어도 JWT(`eyJ...`)와 `Bearer`/`Basic` 자격증명은 값의 형태로 감지해 `***` 처리
 - **PII 마스킹** — 이메일, 카카오/한국 휴대폰 번호, 신용카드, 주민등록번호는 정규식 기반으로 자동 마스킹 (`alice@x.com` → `a***@***.com`, `010-1234-5678` → `010-****-5678`, 카드 마지막 4자리 유지, 주민번호 전체 마스킹). 숫자 userId 는 그대로 유지
 - **로그 인젝션 방지** — 파라미터/예외 메시지/URI 내부 `\n`, `\r`, `\t`, ESC 는 자동 이스케이프
-- **Alert / Notification** — `ERROR` (또는 `WARN`) 로그 발생 시 Slack/Discord 웹훅으로 자동 알림 (비동기 발송, 레이트 리미트, 재귀 방지, MDC 포함, 스택 트레이스 트림)
+- **Alert / Notification** — `ERROR` (또는 `WARN`) 로그 발생 시 Slack/Discord 웹훅으로 자동 알림 (비동기 발송, **메시지·스택·MDC 마스킹**, 레이트 리미트, 재귀 방지, MDC 포함, 스택 트레이스 트림)
 - **커스텀 어노테이션** — `@LogExecution` (강제 로깅), `@LogSlow` (임계값 오버라이드), `@NoLog` (제외)
 - **완전한 on/off** — `alh.mdc.enabled=false` 또는 `alh.logging.enabled=false` 로 통째로 끄기
 - **Spring Boot AutoConfiguration** — 빈 자동 등록, MDC/AOP 각각 독립적으로 opt-out 가능
@@ -40,6 +41,7 @@ dependencies {
 **필수 런타임 의존성** (consumer 프로젝트에 이미 있어야 함):
 - Java 17+
 - Spring Boot 3.4+ (`spring-boot-starter-web`, `spring-boot-starter-aop`)
+- 로그 출력은 SLF4J 를 사용. **Alert 기능만 Logback 필요** (Spring Boot 기본값)
 
 ### 1-1. 왜 JitPack?
 
@@ -167,7 +169,7 @@ alh:
   logging:
     enabled: true
     pointcut: "execution(* com.myapp..*Service*.*(..)) || execution(* com.myapp..*Controller*.*(..))"
-    log-args: true               # 파라미터 로깅
+    log-args: false              # 파라미터 로깅 (기본 off, 켜기 전에 아래 "마스킹 범위" 확인)
     log-result: false            # 반환값 로깅 (payload 큰 경우 부하 주의)
     slow-threshold-ms: 500       # 이 값 이상이면 WARN 으로 로깅
     mask-pii: true               # 이메일/휴대폰/카드/주민번호 정규식 마스킹 (기본 on)
@@ -182,7 +184,24 @@ alh:
       - apiKey
       - creditCard
       - ssn
+      - credential
+      - cookie
+      - privateKey
+      - codeVerifier
+      - authorizationCode
+      - sessionId
+      - jwt
 ```
+
+> `mask-keywords` 를 직접 지정하면 기본 목록을 **대체**합니다. 기본 키워드도 함께 적어 주세요.
+> `pointcut` 을 직접 지정하면 기본값에 있는 Oah(`oauth-helper`) 제외 조건도 사라집니다. 위 예시처럼 본인 앱 패키지로 한정하세요.
+
+### 마스킹 범위
+
+- **가려짐**: AOP 로그의 파라미터·반환값·예외 메시지, Slack/Discord 알림의 메시지·스택·MDC
+- **가려지지 않음**: 애플리케이션이 직접 남긴 `log.info(...)` 의 콘솔/파일 출력. 토큰을 직접 로그에 찍지 마세요.
+- **가려지지 않음**: 이름도 형태도 평범한 값 (예: 편지 본문 `content`). 필요하면 `mask-keywords` 에 추가하거나 `@NoLog` 를 쓰세요.
+- 파라미터 이름으로 가리려면 `-parameters` 컴파일 옵션이 필요합니다. Spring Boot Gradle/Maven 플러그인은 기본으로 켭니다.
 
 ## 3. Logback 패턴 예시
 
@@ -308,6 +327,8 @@ alh:
 - **레이트 리미트** — 장애 시 초당 수백 개 에러가 나도 웹훅 초당 30개로 제한 (기본값). 슬랙/디스코드 rate limit 회피
 - **재귀 방지** — 웹훅 자체가 실패하면 `System.err` 로만 남김 (SLF4J 사용 시 무한 재귀)
 - **MDC 필터링** — requestId/userId 만 뽑아서 알림. 불필요한 컨텍스트 배제
+- **마스킹** — 서버 밖으로 나가는 메시지·스택·MDC 에 `mask-keywords` / JWT / PII 마스킹 적용
+- **멘션 차단** — 로그에 섞인 사용자 입력(`<!channel>`, `@everyone`)이 채널 전체를 호출하지 못함
 - **스택 트림** — `max-stack-lines` 이상은 잘라서 슬랙 메시지 사이즈 초과 방지
 
 ### 7-4. 커스텀 클라이언트

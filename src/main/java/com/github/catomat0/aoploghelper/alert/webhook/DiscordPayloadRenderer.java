@@ -34,6 +34,8 @@ public final class DiscordPayloadRenderer implements Function<AlertEvent, String
         if (event.stackTrace() != null && !event.stackTrace().isBlank()) {
             content.append("\n```").append(event.stackTrace()).append("```");
         }
-        return "{\"content\":\"" + escapeJson(truncate(content.toString(), MAX_CONTENT)) + "\"}";
+        return "{\"content\":\"" + escapeJson(truncate(content.toString(), MAX_CONTENT))
+                // Logged user input must not be able to ping @everyone.
+                + "\",\"allowed_mentions\":{\"parse\":[]}}";
     }
 }

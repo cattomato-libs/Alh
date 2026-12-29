@@ -13,7 +13,7 @@ import java.util.List;
  *   logging:
  *     enabled: true
  *     pointcut: "execution(* com..*Service*.*(..)) || execution(* com..*Controller*.*(..))"
- *     log-args: true         # 파라미터 로깅
+ *     log-args: false        # 파라미터 로깅 (기본 off — 본문/개인정보가 로그에 남을 수 있음)
  *     log-result: false      # 반환값 로깅 (payload 큰 경우 부하 주의)
  *     slow-threshold-ms: 500 # 이 값 초과 시 WARN 으로 로깅
  *     mask-keywords:         # 민감정보 마스킹 대상 키워드 (부분 일치, 대소문자 무시)
@@ -35,9 +35,11 @@ public class AlhLoggingProperties {
     private boolean enabled = true;
 
     private String pointcut =
-            "execution(* *..*Service*.*(..)) || execution(* *..*Controller*.*(..))";
+            "(execution(* *..*Service*.*(..)) || execution(* *..*Controller*.*(..)))"
+                    // Oah token services take raw tokens / OAuth codes as plain String arguments.
+                    + " && !within(com.github.catomat0.oauthhelper..*)";
 
-    private boolean logArgs = true;
+    private boolean logArgs = false;
     private boolean logResult = false;
 
     private long slowThresholdMs = 500L;
@@ -45,7 +47,8 @@ public class AlhLoggingProperties {
     private List<String> maskKeywords = new ArrayList<>(List.of(
             "password", "passwd", "pwd", "secret", "token",
             "accessToken", "refreshToken", "authorization", "apiKey",
-            "creditCard", "ssn"
+            "creditCard", "ssn",
+            "credential", "cookie", "privateKey", "codeVerifier", "authorizationCode", "sessionId", "jwt"
     ));
 
     /**
