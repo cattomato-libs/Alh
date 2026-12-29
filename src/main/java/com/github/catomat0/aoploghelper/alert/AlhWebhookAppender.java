@@ -6,6 +6,8 @@ import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.StackTraceElementProxy;
 import ch.qos.logback.core.AppenderBase;
 import com.github.catomat0.aoploghelper.alert.webhook.WebhookClient;
+import com.github.catomat0.aoploghelper.logging.AlhLoggingProperties;
+import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -30,14 +32,24 @@ public class AlhWebhookAppender extends AppenderBase<ILoggingEvent> {
     private final AlhAlertProperties properties;
     private final WebhookClient client;
     private final AlertRateLimiter rateLimiter;
+    private final SensitiveMasker masker;
     private final ThreadPoolExecutor executor;
 
     public AlhWebhookAppender(AlhAlertProperties properties,
                               WebhookClient client,
                               AlertRateLimiter rateLimiter) {
+        this(properties, client, rateLimiter,
+                new SensitiveMasker(new AlhLoggingProperties().getMaskKeywords()));
+    }
+
+    public AlhWebhookAppender(AlhAlertProperties properties,
+                              WebhookClient client,
+                              AlertRateLimiter rateLimiter,
+                              SensitiveMasker masker) {
         this.properties = properties;
         this.client = client;
         this.rateLimiter = rateLimiter;
+        this.masker = masker;
         this.executor = new ThreadPoolExecutor(
                 1, 1, 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(256),
@@ -99,17 +111,22 @@ public class AlhWebhookAppender extends AppenderBase<ILoggingEvent> {
     private AlertEvent snapshot(ILoggingEvent event) {
         Map<String, String> mdc = extractMdc(event.getMDCPropertyMap());
         String stack = properties.isIncludeStackTrace()
-                ? renderStack(event.getThrowableProxy(), properties.getMaxStackLines())
+                ? mask(renderStack(event.getThrowableProxy(), properties.getMaxStackLines()))
                 : null;
         return new AlertEvent(
                 Instant.ofEpochMilli(event.getTimeStamp()),
                 event.getLevel().toString(),
                 event.getLoggerName(),
                 event.getThreadName(),
-                event.getFormattedMessage(),
+                mask(event.getFormattedMessage()),
                 mdc,
                 stack
         );
+    }
+
+    /** Alerts leave the server, and carry log lines that never went through the AOP masking. */
+    private String mask(String text) {
+        return text == null ? null : String.valueOf(masker.mask(text));
     }
 
     private Map<String, String> extractMdc(Map<String, String> full) {
@@ -119,7 +136,7 @@ public class AlhWebhookAppender extends AppenderBase<ILoggingEvent> {
         Map<String, String> filtered = new LinkedHashMap<>();
         for (String k : keys) {
             String v = full.get(k);
-            if (v != null) filtered.put(k, v);
+            if (v != null) filtered.put(k, mask(v));
         }
         return filtered;
     }

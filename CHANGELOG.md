@@ -3,6 +3,29 @@
 이 프로젝트의 모든 주요 변경사항은 이 파일에 기록됩니다.
 버전 형식은 [Semantic Versioning](https://semver.org/) 기준.
 
+## [2.0.0] - Unreleased
+
+### Security
+
+- 문자열 파라미터로 넘어온 JWT 가 로그에 그대로 남던 문제 수정. JWT(JWS/JWE)와 `Bearer`/`Basic` 자격증명을 형태로 감지
+- `signupToken`, `clientSecret`, `client_secret` 같은 복합 이름이 가려지지 않던 문제 수정
+- 파라미터 이름이 민감 키워드면 값 전체를 마스킹 (`save(String userId, String refreshToken)`)
+- DTO/record 의 비밀번호에 공백·쉼표·괄호가 있으면 뒷부분이 노출되던 문제 수정
+- Slack/Discord 알림이 마스킹 없이 전송되던 문제 수정 (메시지·스택·MDC)
+- 로그에 섞인 사용자 입력으로 Slack/Discord 채널 전체 멘션이 가능하던 문제 수정
+- 긴 입력에서 마스킹 정규식이 매우 느려질 수 있던 문제 수정
+
+### Changed (BREAKING)
+
+- `alh.logging.log-args` 기본값 `true` → **`false`**. 이전 동작이 필요하면 `alh.logging.log-args=true`
+- 기본 pointcut 에서 Oah(`oauth-helper`) 패키지 제외 (OAuth code / 토큰을 인자로 받음)
+- 빈 `alhLoggingPointcutAdvisor`, `alhLoggingAnnotationAdvisor` → `alhLoggingAdvisor` 하나로 통합
+- 기본 마스킹 키워드 추가: `credential`, `cookie`, `privateKey`, `codeVerifier`, `authorizationCode`, `sessionId`, `jwt`
+
+### Fixed
+
+- `@LogExecution` 을 메서드나 클래스 한쪽에만 붙이면 동작하지 않던 버그 수정
+
 ## [1.0.0] - 2026-09-15
 
 첫 릴리즈. Spring Boot 3.4+ 용 AOP 로깅 스타터.

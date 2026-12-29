@@ -47,6 +47,14 @@ class PayloadRendererTest {
     }
 
     @Test
+    void loggedUserInputCannotPingTheChannel() {
+        AlertEvent event = new AlertEvent(
+                Instant.now(), "ERROR", "logger", "t", "name=<!channel> @everyone", Map.of(), null);
+        assertThat(new SlackPayloadRenderer().apply(event)).contains("&lt;!channel&gt;").doesNotContain("<!channel>");
+        assertThat(new DiscordPayloadRenderer().apply(event)).endsWith("\"allowed_mentions\":{\"parse\":[]}}");
+    }
+
+    @Test
     void slackPayloadEscapesQuotesAndNewlines() {
         AlertEvent event = new AlertEvent(
                 Instant.now(), "ERROR", "logger", "t", "hello \"world\"\nsecond line",

@@ -4,12 +4,15 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.LoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import com.github.catomat0.aoploghelper.alert.webhook.WebhookClient;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +38,27 @@ class AlhWebhookAppenderTest {
         assertThat(received.get(0).level()).isEqualTo("ERROR");
         assertThat(received.get(0).message()).isEqualTo("boom");
         appender.stop();
+    }
+
+    @Test
+    void masksMessageStackTraceAndMdcBeforeLeavingTheServer() {
+        String jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2lnbmF0dXJl";
+        List<AlertEvent> received = new CopyOnWriteArrayList<>();
+        AlhWebhookAppender appender = new AlhWebhookAppender(properties, received::add, new AlertRateLimiter(0));
+        appender.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
+        appender.start();
+
+        LoggingEvent event = newEvent(Level.ERROR, "refresh failed: " + jwt);
+        event.setThrowableProxy(new ThrowableProxy(new IllegalStateException("clientSecret=s3cret " + jwt)));
+        event.setMDCPropertyMap(Map.of("userId", "alice@example.com"));
+        appender.doAppend(event);
+        appender.stop();
+
+        assertThat(received).hasSize(1);
+        assertThat(received.get(0).message()).isEqualTo("refresh failed: ***");
+        assertThat(received.get(0).stackTrace()).contains("clientSecret=*** ***", "\n  at ")
+                .doesNotContain(jwt, "s3cret");
+        assertThat(received.get(0).mdc()).containsEntry("userId", "a***@***.com");
     }
 
     @Test

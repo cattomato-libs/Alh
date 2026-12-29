@@ -89,3 +89,8 @@ tasks.withType(Javadoc).configureEach {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Spring Boot applications are compiled with -parameters; the tests should see the same names.
+tasks.named('compileTestJava') {
+    options.compilerArgs << '-parameters'
+}

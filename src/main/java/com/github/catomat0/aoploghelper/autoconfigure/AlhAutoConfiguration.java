@@ -2,6 +2,7 @@ package com.github.catomat0.aoploghelper.autoconfigure;
 
 import com.github.catomat0.aoploghelper.alert.autoconfigure.AlhAlertAutoConfiguration;
 import com.github.catomat0.aoploghelper.logging.autoconfigure.AlhLoggingAutoConfiguration;
+import com.github.catomat0.aoploghelper.logging.autoconfigure.AlhMaskingAutoConfiguration;
 import com.github.catomat0.aoploghelper.mdc.autoconfigure.AlhMdcAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -15,6 +16,7 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @Import({
         AlhMdcAutoConfiguration.class,
+        AlhMaskingAutoConfiguration.class,
         AlhLoggingAutoConfiguration.class,
         AlhAlertAutoConfiguration.class
 })
