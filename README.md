@@ -43,6 +43,12 @@ dependencies {
 - Spring Boot 3.4+ (`spring-boot-starter-web`, `spring-boot-starter-aop`)
 - 로그 출력은 SLF4J 를 사용. **Alert 기능만 Logback 필요** (Spring Boot 기본값)
 
+### 1.x 에서 올릴 때
+
+- `alh.logging.log-args` 기본값이 `false` 로 바뀌었습니다. 파라미터를 계속 남기려면 `true` 로 지정하세요.
+- `mask-keywords` 를 직접 지정했다면 새 기본 키워드(`credential`, `cookie`, `privateKey`, `codeVerifier`, `authorizationCode`, `sessionId`, `jwt`)를 추가하세요.
+- 빈 `alhLoggingPointcutAdvisor`, `alhLoggingAnnotationAdvisor` 는 `alhLoggingAdvisor` 하나로 합쳐졌습니다.
+
 ### 1-1. 왜 JitPack?
 
 | 상황 | JitPack | GitHub Packages | Maven Central |
@@ -148,7 +154,7 @@ repositories {
 - **Jenkins/GitLab** — CI credential 저장소에 `gpr.user`/`gpr.token` 등록 후 build args 로 전달
 
 **Q. 라이브러리를 임포트하면 소유자에게 내 정보/토큰이 흘러가나?**
-아니오. PAT 은 GitHub Packages 서버 인증에만 쓰이고, 라이브러리 코드는 순수 JAR (외부 통신 로직 없음).
+아니오. PAT 은 GitHub Packages 서버 인증에만 쓰이고, 라이브러리 코드는 순수 JAR 입니다. 외부 통신은 Alert 를 켰을 때 직접 설정한 웹훅으로 보내는 것뿐입니다.
 
 </details>
 
@@ -253,6 +259,8 @@ public Order placeOrder(OrderRequest request) {
 }
 ```
 
+`logArgs` 기본값은 `true` 입니다. `alh.logging.log-args=false` 여도 이 어노테이션이 붙은 메서드는 파라미터가 (마스킹되어) 기록됩니다. 남기지 않으려면 `@LogExecution(logArgs = false)` 로 쓰세요.
+
 ### `@LogSlow` — 임계값 오버라이드
 
 ```java
@@ -268,6 +276,8 @@ public String healthPing() { return "OK"; }
 ```
 
 ## 6. 로그 예시
+
+`alh.logging.log-args: true` 일 때의 예시입니다. 기본값(`false`)에서는 메서드 이름 뒤의 파라미터가 나오지 않습니다.
 
 ```
 2026-09-15 14:30:12.083 [http-nio-8080-exec-1] INFO  [a3f9c1] [userId=42] [POST /api/orders] c.g.c.a.l.AlhLoggingAspect - [OrderService] placeOrder([OrderRequest(item=book, password=***)]) - 87ms
@@ -324,7 +334,7 @@ alh:
 ### 7-3. 왜 이걸 라이브러리에서?
 
 - **비동기 발송** — 로깅 스레드를 블록하지 않도록 별도 데몬 스레드에서 HTTP POST
-- **레이트 리미트** — 장애 시 초당 수백 개 에러가 나도 웹훅 초당 30개로 제한 (기본값). 슬랙/디스코드 rate limit 회피
+- **레이트 리미트** — 장애 시 초당 수백 개 에러가 나도 웹훅 발송을 분당 30개로 제한 (기본값). 슬랙/디스코드 rate limit 회피
 - **재귀 방지** — 웹훅 자체가 실패하면 `System.err` 로만 남김 (SLF4J 사용 시 무한 재귀)
 - **MDC 필터링** — requestId/userId 만 뽑아서 알림. 불필요한 컨텍스트 배제
 - **마스킹** — 서버 밖으로 나가는 메시지·스택·MDC 에 `mask-keywords` / JWT / PII 마스킹 적용
