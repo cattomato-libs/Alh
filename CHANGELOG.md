@@ -3,6 +3,16 @@
 이 프로젝트의 모든 주요 변경사항은 이 파일에 기록됩니다.
 버전 형식은 [Semantic Versioning](https://semver.org/) 기준.
 
+## [2.1.0] - 2026-12-31
+
+### Added
+
+- 로그인한 사용자의 접근이 권한 부족으로 거부되면 `Access denied` 경고를 `userId`, IP 와 함께 기록. URL 규칙과 `@PreAuthorize` 모두 해당하며, 로그인하지 않은 요청은 기록하지 않음
+
+### Fixed
+
+- 로그인한 사용자의 요청이 403 으로 거부되면 `userId` 가 `anonymous` 로 남던 문제 수정
+
 ## [2.0.1] - 2026-12-29
 
 ### Fixed

@@ -1,6 +1,7 @@
 package com.github.catomat0.aoploghelper.mdc.autoconfigure;
 
 import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
+import com.github.catomat0.aoploghelper.mdc.AlhAccessDeniedListener;
 import com.github.catomat0.aoploghelper.mdc.AlhMdcFilter;
 import com.github.catomat0.aoploghelper.mdc.AlhMdcProperties;
 import com.github.catomat0.aoploghelper.mdc.AlhUserIdMdcFilter;
@@ -13,10 +14,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.security.authorization.AuthorizationEventPublisher;
+import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 @AutoConfiguration
@@ -49,6 +53,19 @@ public class AlhMdcAutoConfiguration {
             registration.addUrlPatterns("/*");
             registration.setName("alhUserIdMdcFilter");
             return registration;
+        }
+
+        /** Spring Security publishes no denied events unless this bean exists. */
+        @Bean
+        @ConditionalOnMissingBean
+        AuthorizationEventPublisher alhAuthorizationEventPublisher(ApplicationEventPublisher publisher) {
+            return new SpringAuthorizationEventPublisher(publisher);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        AlhAccessDeniedListener alhAccessDeniedListener(AlhMdcFilter mdcFilter) {
+            return new AlhAccessDeniedListener(mdcFilter);
         }
     }
 

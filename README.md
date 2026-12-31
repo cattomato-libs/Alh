@@ -34,7 +34,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.cattomato-libs:Alh:2.0.1'
+    implementation 'com.github.cattomato-libs:Alh:2.1.0'
 }
 ```
 
@@ -74,7 +74,7 @@ dependencies {
 <dependency>
     <groupId>com.github.cattomato-libs</groupId>
     <artifactId>Alh</artifactId>
-    <version>2.0.1</version>
+    <version>2.1.0</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ dependencies {
 
 | 표기 | 의미 |
 |---|---|
-| `2.0.1` | 특정 릴리즈 태그 (권장) |
+| `2.1.0` | 특정 릴리즈 태그 (권장) |
 | `main-SNAPSHOT` | main 브랜치 최신 커밋 (실험용, 캐시 30분) |
 | `<커밋해시>` | 특정 커밋 (재현 가능) |
 
@@ -238,7 +238,23 @@ Spring Security 를 쓰면 **설정 없이** 로그인한 사용자의 `Authenti
 - 로그인하지 않은 요청, Spring Security 가 없는 앱 → `anonymous`
 - 이름이 이메일이면 마스킹 (`a***@***.com`)
 - 이름을 알 수 없는 직접 만든 principal 객체 → `anonymous`. 필드가 통째로 로그에 남지 않게 하기 위함이며, 아래처럼 빈을 등록하세요
-- Spring Security 가 거부한 요청(401/403)과 보안 필터 안에서 남긴 로그 → 인증 결과를 읽기 전이라 `anonymous`
+- 로그인했지만 권한이 없어 거부된 요청(403) → 사용자 ID. `Access denied` 경고도 한 줄 남습니다 (아래 참고)
+- 인증에 실패한 요청(401: 토큰 없음·만료·위조) → 누구인지 알 수 없으므로 `anonymous`
+- CSRF 거부와 보안 필터 안에서 남긴 로그 → 인증 결과를 읽기 전이라 `anonymous`
+
+### 권한 거부 로그
+
+URL 규칙(`hasRole` 등)이나 `@PreAuthorize` 로 거부되면 누가 시도했는지 남깁니다:
+
+```
+WARN  [c94a2b] [userId=42] [GET /admin/users] c.g.c.a.mdc.AlhAccessDeniedListener - Access denied ip=1.2.3.4
+```
+
+- 로그인하지 않은 요청은 남기지 않습니다. 스캐너나 봇이 로그를 채우지 못하게 하기 위함입니다.
+- `ip` 는 `request.getRemoteAddr()` 입니다. 프록시 뒤에서는 `server.forward-headers-strategy` 를 설정해야 실제 클라이언트 주소가 찍힙니다.
+- 끄려면 `logging.level.com.github.catomat0.aoploghelper.mdc.AlhAccessDeniedListener=OFF`
+
+### 사용자 ID 바꾸기
 
 다른 값을 쓰려면 `AlhUserIdResolver` 빈을 등록합니다. 사용자를 알 수 없으면 `null` 을 반환하세요:
 
