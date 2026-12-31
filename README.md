@@ -34,7 +34,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.cattomato-libs:Alh:2.2.0'
+    implementation 'com.github.cattomato-libs:Alh:2.3.0'
 }
 ```
 
@@ -74,7 +74,7 @@ dependencies {
 <dependency>
     <groupId>com.github.cattomato-libs</groupId>
     <artifactId>Alh</artifactId>
-    <version>2.2.0</version>
+    <version>2.3.0</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ dependencies {
 
 | 표기 | 의미 |
 |---|---|
-| `2.2.0` | 특정 릴리즈 태그 (권장) |
+| `2.3.0` | 특정 릴리즈 태그 (권장) |
 | `main-SNAPSHOT` | main 브랜치 최신 커밋 (실험용, 캐시 30분) |
 | `<커밋해시>` | 특정 커밋 (재현 가능) |
 
@@ -174,6 +174,7 @@ alh:
 
   logging:
     enabled: true
+    auto: true                   # false 면 @LogExecution 을 붙인 곳만 로깅
     pointcut: "execution(* com.myapp..*Service*.*(..)) || execution(* com.myapp..*Controller*.*(..))"
     log-args: false              # 파라미터 로깅 (기본 off, 켜기 전에 아래 "마스킹 범위" 확인)
     log-result: false            # 반환값 로깅 (payload 큰 경우 부하 주의)
@@ -281,7 +282,41 @@ AlhUserIdResolver alhUserIdResolver() {
 
 ## 5. 어노테이션 활용
 
-### `@LogExecution` — 강제 로깅 (pointcut 밖이어도 무조건)
+### `@LogExecution` — 원하는 곳에 붙여 로깅
+
+클래스에 붙이면 모든 메서드를, 메서드에 붙이면 그 메서드만 기록합니다. 클래스 이름이나 pointcut 과 상관없습니다.
+
+```java
+@LogExecution                 // 모든 메서드 기록
+@Component
+class PaymentClient {
+    public void pay() { }
+
+    @NoLog                    // 이 메서드만 제외
+    public void ping() { }
+}
+
+@Component
+class OrderMapper {
+    @LogExecution             // 이 메서드만 기록
+    public void convert() { }
+
+    public void other() { }   // 기록 안 됨
+}
+```
+
+- 둘 다 붙이면 메서드의 설정이 우선합니다. `@NoLog` 는 어디에 붙여도 항상 제외합니다.
+- Spring 빈에서만 동작하며, 같은 클래스 안에서 자기 메서드를 직접 부르면 기록되지 않습니다 (`@Transactional` 과 같은 제약).
+
+컨트롤러와 서비스는 어노테이션이 없어도 기록됩니다. **붙인 곳만** 기록하려면 자동 로깅을 끄세요. 이때 `pointcut` 은 무시됩니다:
+
+```yaml
+alh:
+  logging:
+    auto: false
+```
+
+옵션:
 
 ```java
 @LogExecution(logArgs = true, logResult = true)

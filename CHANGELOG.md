@@ -3,6 +3,16 @@
 이 프로젝트의 모든 주요 변경사항은 이 파일에 기록됩니다.
 버전 형식은 [Semantic Versioning](https://semver.org/) 기준.
 
+## [2.3.0] - 2026-12-31
+
+### Added
+
+- `alh.logging.auto` (기본 `true`). `false` 면 `@LogExecution` 을 붙인 클래스와 메서드만 기록하고 `pointcut` 은 무시
+
+### Docs
+
+- `@LogExecution`, `@NoLog` 를 클래스와 메서드에 붙이는 예시 추가
+
 ## [2.2.0] - 2026-12-31
 
 ### Changed

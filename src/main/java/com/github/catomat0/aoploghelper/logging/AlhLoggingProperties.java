@@ -12,6 +12,7 @@ import java.util.List;
  * alh:
  *   logging:
  *     enabled: true
+ *     auto: true             # false 면 @LogExecution 을 붙인 곳만 로깅
  *     pointcut: "execution(* com..*Service*.*(..)) || execution(* com..*Controller*.*(..))"
  *     log-args: false        # 파라미터 로깅 (기본 off — 본문/개인정보가 로그에 남을 수 있음)
  *     log-result: false      # 반환값 로깅 (payload 큰 경우 부하 주의)
@@ -33,6 +34,9 @@ import java.util.List;
 public class AlhLoggingProperties {
 
     private boolean enabled = true;
+
+    /** When false, only code annotated with {@code @LogExecution} is logged and the pointcut is ignored. */
+    private boolean auto = true;
 
     /** While this default is in effect, {@link StereotypePointcut} applies as well. */
     public static final String DEFAULT_POINTCUT =
@@ -66,6 +70,14 @@ public class AlhLoggingProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAuto() {
+        return auto;
+    }
+
+    public void setAuto(boolean auto) {
+        this.auto = auto;
     }
 
     public String getPointcut() {

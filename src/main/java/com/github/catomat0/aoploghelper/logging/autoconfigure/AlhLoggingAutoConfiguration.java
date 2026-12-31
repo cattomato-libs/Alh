@@ -39,20 +39,22 @@ public class AlhLoggingAutoConfiguration {
      * Logs every bean method matching {@code alh.logging.pointcut} (by default also every
      * {@code @Service} and {@code @Controller} bean), plus everything annotated with
      * {@link LogExecution} on the method or on the class. One advisor covers both, so a method
-     * matched twice is still logged once.
+     * matched twice is still logged once. With {@code alh.logging.auto=false} only the annotation counts.
      */
     @Bean
     public DefaultPointcutAdvisor alhLoggingAdvisor(
             AlhLoggingProperties properties, AlhLoggingAspect interceptor, BeanFactory beanFactory) {
-        AspectJExpressionPointcut expression = new AspectJExpressionPointcut();
-        expression.setBeanFactory(beanFactory);
-        expression.setExpression(properties.getPointcut());
-
-        ComposablePointcut pointcut = new ComposablePointcut((Pointcut) expression)
-                .union((Pointcut) AnnotationMatchingPointcut.forMethodAnnotation(LogExecution.class))
+        ComposablePointcut pointcut = new ComposablePointcut(
+                (Pointcut) AnnotationMatchingPointcut.forMethodAnnotation(LogExecution.class))
                 .union((Pointcut) AnnotationMatchingPointcut.forClassAnnotation(LogExecution.class));
-        if (AlhLoggingProperties.DEFAULT_POINTCUT.equals(properties.getPointcut())) {
-            pointcut.union((Pointcut) new StereotypePointcut());
+        if (properties.isAuto()) {
+            AspectJExpressionPointcut expression = new AspectJExpressionPointcut();
+            expression.setBeanFactory(beanFactory);
+            expression.setExpression(properties.getPointcut());
+            pointcut.union((Pointcut) expression);
+            if (AlhLoggingProperties.DEFAULT_POINTCUT.equals(properties.getPointcut())) {
+                pointcut.union((Pointcut) new StereotypePointcut());
+            }
         }
 
         DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(pointcut, interceptor);
