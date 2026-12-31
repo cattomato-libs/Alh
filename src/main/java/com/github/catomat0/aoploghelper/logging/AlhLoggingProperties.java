@@ -34,10 +34,13 @@ public class AlhLoggingProperties {
 
     private boolean enabled = true;
 
-    private String pointcut =
+    /** While this default is in effect, {@link StereotypePointcut} applies as well. */
+    public static final String DEFAULT_POINTCUT =
             "(execution(* *..*Service*.*(..)) || execution(* *..*Controller*.*(..)))"
                     // Oah token services take raw tokens / OAuth codes as plain String arguments.
                     + " && !within(com.github.catomat0.oauthhelper..*)";
+
+    private String pointcut = DEFAULT_POINTCUT;
 
     private boolean logArgs = false;
     private boolean logResult = false;

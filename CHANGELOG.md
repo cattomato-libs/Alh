@@ -3,6 +3,15 @@
 이 프로젝트의 모든 주요 변경사항은 이 파일에 기록됩니다.
 버전 형식은 [Semantic Versioning](https://semver.org/) 기준.
 
+## [2.2.0] - 2026-12-31
+
+### Changed
+
+- 기본 자동 로깅 대상에 `@RestController`, `@Controller`, `@Service` 빈을 추가. 이전에는 클래스 이름에 `Service` 나 `Controller` 가 있어야만 기록되어 `OrderApi`, `PlaceOrderUseCase` 같은 클래스가 빠졌음
+  - 새로 잡히는 클래스만큼 로그가 늘 수 있음. 제외하려면 `@NoLog`, 이전 범위로 되돌리려면 `alh.logging.pointcut` 지정
+  - 새로 잡히는 클래스는 프록시로 감싸지므로, `private`/`final` 핸들러 메서드가 있으면 `public` 으로 바꿔야 함
+  - `alh.logging.pointcut` 을 직접 지정한 앱은 영향 없음
+
 ## [2.1.0] - 2026-12-31
 
 ### Added

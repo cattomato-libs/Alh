@@ -9,7 +9,7 @@ Spring Boot용 AOP 로깅 스타터. 요청 traceId(MDC) + 컨트롤러/서비�
 📖 **[JavaDoc API 레퍼런스](https://cattomato-libs.github.io/Alh/)** · **[CHANGELOG](CHANGELOG.md)** · **[Releases](https://github.com/cattomato-libs/Alh/releases)**
 
 - **MDC 요청 컨텍스트** — 모든 요청마다 `requestId`, `userId`, `method`, `uri` 를 자동 세팅 (`X-Request-Id` 헤더 전파 지원)
-- **자동 로깅 AOP** — 설정한 pointcut 표현식과 매칭되는 메서드는 자동 로그 (소요시간·예외 포함, 파라미터는 `log-args: true` 일 때)
+- **자동 로깅 AOP** — `@RestController`·`@Controller`·`@Service` 빈의 메서드를 설정 없이 자동 로그. 대상은 pointcut 표현식으로 변경 가능 (소요시간·예외 포함, 파라미터는 `log-args: true` 일 때)
 - **Slow 감지** — 임계값(`slow-threshold-ms`) 초과 시 WARN 으로 로깅. 메서드마다 `@LogSlow(thresholdMs=...)` 로 override 가능
 - **민감정보 마스킹** — `password`, `token`, `authorization` 등 지정 키워드는 로그에서 `***` 로 자동 대체 (Map/JSON/`key=value`/DTO 필드/파라미터 이름 지원, `signupToken`·`client_secret` 같은 복합 이름 포함)
 - **토큰 마스킹** — 키 이름이 없어도 JWT(`eyJ...`)와 `Bearer`/`Basic` 자격증명은 값의 형태로 감지해 `***` 처리
@@ -34,7 +34,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.github.cattomato-libs:Alh:2.1.0'
+    implementation 'com.github.cattomato-libs:Alh:2.2.0'
 }
 ```
 
@@ -74,7 +74,7 @@ dependencies {
 <dependency>
     <groupId>com.github.cattomato-libs</groupId>
     <artifactId>Alh</artifactId>
-    <version>2.1.0</version>
+    <version>2.2.0</version>
 </dependency>
 ```
 
@@ -82,7 +82,7 @@ dependencies {
 
 | 표기 | 의미 |
 |---|---|
-| `2.1.0` | 특정 릴리즈 태그 (권장) |
+| `2.2.0` | 특정 릴리즈 태그 (권장) |
 | `main-SNAPSHOT` | main 브랜치 최신 커밋 (실험용, 캐시 30분) |
 | `<커밋해시>` | 특정 커밋 (재현 가능) |
 
@@ -199,8 +199,17 @@ alh:
       - jwt
 ```
 
+### 자동 로깅 대상
+
+`pointcut` 을 지정하지 않으면 다음 빈의 메서드를 기록합니다. URL 이름은 상관없습니다.
+
+- `@RestController`, `@Controller`, `@Service` 가 붙은 클래스 (이름 무관. `OrderApi`, `PlaceOrderUseCase` 도 포함)
+- 이름에 `Service` 나 `Controller` 가 들어가는 클래스
+
+`@Component`, `@Repository` 만 붙은 클래스는 기록하지 않습니다. 필요하면 `@LogExecution` 을 붙이세요. 어노테이션으로 찾은 클래스가 `final` 이면 프록시를 만들 수 없어 건너뜁니다.
+
 > `mask-keywords` 를 직접 지정하면 기본 목록을 **대체**합니다. 기본 키워드도 함께 적어 주세요.
-> `pointcut` 을 직접 지정하면 기본값에 있는 Oah(`oauth-helper`) 제외 조건도 사라집니다. 위 예시처럼 본인 앱 패키지로 한정하세요.
+> `pointcut` 을 직접 지정하면 위 기본 대상을 **대체**하고, 기본값에 있는 Oah(`oauth-helper`) 제외 조건도 사라집니다. 위 예시처럼 본인 앱 패키지로 한정하세요.
 
 ### 마스킹 범위
 

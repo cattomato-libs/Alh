@@ -2,6 +2,7 @@ package com.github.catomat0.aoploghelper.logging.autoconfigure;
 
 import com.github.catomat0.aoploghelper.logging.AlhLoggingAspect;
 import com.github.catomat0.aoploghelper.logging.AlhLoggingProperties;
+import com.github.catomat0.aoploghelper.logging.StereotypePointcut;
 import com.github.catomat0.aoploghelper.logging.annotation.LogExecution;
 import com.github.catomat0.aoploghelper.logging.mask.SensitiveMasker;
 import org.aspectj.lang.annotation.Aspect;
@@ -35,7 +36,8 @@ public class AlhLoggingAutoConfiguration {
     }
 
     /**
-     * Logs every bean method matching {@code alh.logging.pointcut}, plus everything annotated with
+     * Logs every bean method matching {@code alh.logging.pointcut} (by default also every
+     * {@code @Service} and {@code @Controller} bean), plus everything annotated with
      * {@link LogExecution} on the method or on the class. One advisor covers both, so a method
      * matched twice is still logged once.
      */
@@ -49,6 +51,9 @@ public class AlhLoggingAutoConfiguration {
         ComposablePointcut pointcut = new ComposablePointcut((Pointcut) expression)
                 .union((Pointcut) AnnotationMatchingPointcut.forMethodAnnotation(LogExecution.class))
                 .union((Pointcut) AnnotationMatchingPointcut.forClassAnnotation(LogExecution.class));
+        if (AlhLoggingProperties.DEFAULT_POINTCUT.equals(properties.getPointcut())) {
+            pointcut.union((Pointcut) new StereotypePointcut());
+        }
 
         DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(pointcut, interceptor);
         advisor.setOrder(Ordered.LOWEST_PRECEDENCE - 100);
